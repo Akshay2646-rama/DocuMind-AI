@@ -6,6 +6,7 @@ import pymupdf
 from services.chunking import chunk_pages
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware   
+from services.embeddings import embed_texts
 
 
 app = FastAPI(title="DocuMind AI")
@@ -141,3 +142,17 @@ def delete_document(document_id: str):
         os.remove(pdf_path)
 
     return {"message": "Document deleted", "document_id": document_id}
+
+
+@app.get("/demo/similarity")
+
+def similarity_demo(text1: str, text2: str):
+    vector1, vector2 = embed_texts([text1, text2])
+    score = sum(a * b for a, b in zip(vector1, vector2))
+    return {
+        "text1": text1,
+        "text2": text2,
+        "similarity": round(score, 3),
+        "vector_length": len(vector1),
+        "first_5_numbers": [round(x, 4) for x in vector1[:5]],
+    }
