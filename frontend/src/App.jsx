@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { deleteDocument, getDocuments, uploadDocument } from "./services/api";
+import ChatBox from "./components/ChatBox";
 import "./App.css";
  
 function App() {
@@ -8,6 +9,7 @@ function App() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [chatDoc, setChatDoc] = useState(null);
  
   async function loadDocuments() {
     try {
@@ -47,6 +49,7 @@ function App() {
   async function handleDelete(documentId) {
     try {
       await deleteDocument(documentId);
+      if (chatDoc && chatDoc.document_id === documentId) setChatDoc(null);
       loadDocuments();
     } catch (err) {
       setError(err.message);
@@ -83,17 +86,24 @@ function App() {
                 <span>
                   📄 {doc.filename} · {doc.page_count} pages
                 </span>
-                <button
-                  className="delete"
-                  onClick={() => handleDelete(doc.document_id)}
-                >
-                  Delete
-                </button>
+                <div className="actions">
+                  <button onClick={() => setChatDoc(doc)}>Chat</button>
+                  <button
+                    className="delete"
+                    onClick={() => handleDelete(doc.document_id)}
+                  >
+                    Delete
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
         )}
       </div>
+ 
+      {chatDoc && (
+        <ChatBox document={chatDoc} onClose={() => setChatDoc(null)} />
+      )}
     </div>
   );
 }

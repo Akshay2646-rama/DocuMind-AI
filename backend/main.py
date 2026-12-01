@@ -197,8 +197,8 @@ def chat_with_document(document_id: str, request: ChatRequest):
     try:
         answer = generate_answer(request.question, chunks)
     except Exception as error:
-        raise HTTPException(status_code=502, detail=f"AI service error: {error}")
- 
+        print("Gemini error:", error)
+        raise HTTPException(status_code=502, detail="The AI is busy right now. Please try again in a minute.") 
     # 3. Return the answer with its sources
     return {
         "question": request.question,

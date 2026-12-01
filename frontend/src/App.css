@@ -10,3 +10,17 @@ button:disabled { opacity: 0.6; cursor: wait; }
 .error { color: #e5484d; }
 .doc-list { list-style: none; padding: 0; }
 .doc-list li { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #333; gap: 12px; }
+.actions { display: flex; gap: 8px; }
+.secondary { background: #555; }
+.chat-header { display: flex; justify-content: space-between; align-items: center; }
+.chat-messages { display: flex; flex-direction: column; gap: 10px; max-height: 400px; overflow-y: auto; margin: 12px 0; }
+.hint { color: #888; }
+.bubble { padding: 10px 14px; border-radius: 12px; max-width: 85%; white-space: pre-wrap; }
+.bubble p { margin: 0; }
+.bubble.user { align-self: flex-end; background: #6c47ff; color: white; }
+.bubble.ai { align-self: flex-start; background: #2a2a2a; color: #eee; }
+.bubble.error { align-self: flex-start; background: #3b1219; color: #ff9592; }
+.sources { margin-top: 8px !important; font-size: 0.85em; color: #aaa; }
+.chat-form { display: flex; gap: 8px; }
+.chat-form input { flex: 1; margin: 0; padding: 8px; border-radius: 8px; border: 1px solid #555; }
+ 
