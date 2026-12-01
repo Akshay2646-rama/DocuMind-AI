@@ -81,3 +81,50 @@ async def upload_document(file: UploadFile = File(...)):
         ],
         "message": "PDF uploaded and text extracted successfully",
     }
+
+
+def get_document_path(document_id, extension):
+    """Check the ID is valid and the file exists, then return its path."""
+    try:
+        uuid.UUID(document_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid document ID")
+
+    path = os.path.join(UPLOAD_DIR, f"{document_id}.{extension}")
+    if not os.path.exists(path):
+        raise HTTPException(status_code=404, detail="Document not found")
+    return path
+
+
+@app.get("/documents")
+def list_documents():
+    documents = []
+    for filename in os.listdir(UPLOAD_DIR):
+        if filename.endswith(".json"):
+            with open(os.path.join(UPLOAD_DIR, filename), encoding="utf-8") as f:
+                data = json.load(f)
+            documents.append({
+                "document_id": data["document_id"],
+                "filename": data["filename"],
+                "page_count": data["page_count"],
+            })
+    return {"count": len(documents), "documents": documents}
+
+
+@app.get("/documents/{document_id}")
+def get_document(document_id: str):
+    path = get_document_path(document_id, "json")
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+@app.delete("/documents/{document_id}")
+def delete_document(document_id: str):
+    json_path = get_document_path(document_id, "json")
+    os.remove(json_path)
+
+    pdf_path = os.path.join(UPLOAD_DIR, f"{document_id}.pdf")
+    if os.path.exists(pdf_path):
+        os.remove(pdf_path)
+
+    return {"message": "Document deleted", "document_id": document_id}
