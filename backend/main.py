@@ -1,8 +1,9 @@
 import json
 import os
 import uuid
-
 import pymupdf
+
+from services.chunking import chunk_pages
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware   
 
@@ -64,7 +65,8 @@ async def upload_document(file: UploadFile = File(...)):
             status_code=400,
             detail="No text found. This may be a scanned (image-only) PDF.",
         )
-
+        # Split the text into chunks for AI search
+    chunks = chunk_pages(pages)
     # 3. Save the PDF and the extracted text
     document_id = str(uuid.uuid4())
     with open(os.path.join(UPLOAD_DIR, f"{document_id}.pdf"), "wb") as f:
@@ -75,6 +77,7 @@ async def upload_document(file: UploadFile = File(...)):
         "filename": file.filename,
         "page_count": len(pages),
         "pages": pages,
+        "chunks": chunks,
     }
     with open(os.path.join(UPLOAD_DIR, f"{document_id}.json"), "w", encoding="utf-8") as f:
         json.dump(document_data, f, ensure_ascii=False, indent=2)
@@ -84,6 +87,7 @@ async def upload_document(file: UploadFile = File(...)):
         "document_id": document_id,
         "filename": file.filename,
         "page_count": len(pages),
+        "chunk_count": len(chunks),
         "total_characters": total_characters,
         "preview": [
             {"page": p["page"], "text": p["text"][:200]} for p in pages[:3]
