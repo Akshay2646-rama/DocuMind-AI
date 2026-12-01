@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from services.chunking import chunk_pages
 from services.database import init_db
 from services.embeddings import embed_texts
+from services.llm import generate_answer
 from services.vector_store import (
     delete_document_from_db,
     list_documents_from_db,
@@ -175,5 +176,36 @@ def similarity_demo(text1: str, text2: str):
         "similarity": round(score, 3),
         "vector_length": len(vector1),
         "first_5_numbers": [round(x, 4) for x in vector1[:5]],
+    }
+ 
+ 
+class ChatRequest(BaseModel):
+    question: str
+ 
+ 
+@app.post("/chat/{document_id}")
+def chat_with_document(document_id: str, request: ChatRequest):
+    get_document_path(document_id, "json")  # checks the ID is valid and exists
+ 
+    # 1. Retrieve: find the most relevant chunks
+    query_embedding = embed_texts([request.question])[0]
+    chunks = search_chunks(document_id, query_embedding, top_k=5)
+    if not chunks:
+        raise HTTPException(status_code=404, detail="No content found for this document")
+ 
+    # 2. Generate: ask Gemini to answer using those chunks
+    try:
+        answer = generate_answer(request.question, chunks)
+    except Exception as error:
+        raise HTTPException(status_code=502, detail=f"AI service error: {error}")
+ 
+    # 3. Return the answer with its sources
+    return {
+        "question": request.question,
+        "answer": answer,
+        "sources": [
+            {"page": c["page"], "similarity": c["similarity"], "preview": c["text"][:150]}
+            for c in chunks
+        ],
     }
  
