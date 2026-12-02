@@ -1,16 +1,18 @@
 import json
 import os
+import time
 import uuid
  
 import pymupdf
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
  
 from services.chunking import chunk_pages
 from services.database import init_db
 from services.embeddings import embed_texts
-from services.llm import generate_answer
+from services.llm import generate_answer, generate_answer_stream
 from services.vector_store import (
     delete_document_from_db,
     list_documents_from_db,
@@ -198,7 +200,8 @@ def chat_with_document(document_id: str, request: ChatRequest):
         answer = generate_answer(request.question, chunks)
     except Exception as error:
         print("Gemini error:", error)
-        raise HTTPException(status_code=502, detail="The AI is busy right now. Please try again in a minute.") 
+        raise HTTPException(status_code=502, detail="The AI is busy right now. Please try again in a minute.")
+ 
     # 3. Return the answer with its sources
     return {
         "question": request.question,
@@ -208,4 +211,40 @@ def chat_with_document(document_id: str, request: ChatRequest):
             for c in chunks
         ],
     }
+ 
+ 
+@app.post("/chat/{document_id}/stream")
+def chat_stream(document_id: str, request: ChatRequest):
+    get_document_path(document_id, "json")
+    start = time.time()
+ 
+    # 1. Retrieve the most relevant chunks (same as /chat)
+    query_embedding = embed_texts([request.question])[0]
+    chunks = search_chunks(document_id, query_embedding, top_k=5)
+    if not chunks:
+        raise HTTPException(status_code=404, detail="No content found for this document")
+    print(f"Retrieval took {time.time() - start:.2f}s")
+ 
+    sources = [
+        {"page": c["page"], "similarity": float(c["similarity"]), "preview": c["text"][:150]}
+        for c in chunks
+    ]
+ 
+    # 2. Send events one line at a time: sources first, then answer pieces
+    def event_stream():
+        yield json.dumps({"type": "sources", "sources": sources}) + "\n"
+        first = True
+        try:
+            for text in generate_answer_stream(request.question, chunks):
+                if first:
+                    print(f"First words after {time.time() - start:.2f}s")
+                    first = False
+                yield json.dumps({"type": "token", "text": text}) + "\n"
+        except Exception as error:
+            print("Gemini error:", error)
+            message = "The AI is busy right now. Please try again in a minute."
+            yield json.dumps({"type": "error", "message": message}) + "\n"
+        print(f"Total time {time.time() - start:.2f}s")
+ 
+    return StreamingResponse(event_stream(), media_type="application/x-ndjson")
  

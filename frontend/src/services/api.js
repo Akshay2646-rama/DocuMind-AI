@@ -38,3 +38,30 @@ export async function askQuestion(documentId, question) {
   return data;
 }
  
+export async function askQuestionStream(documentId, question, onEvent) {
+  const response = await fetch(`${API_URL}/chat/${documentId}/stream`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question }),
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.detail || "Chat failed");
+  }
+ 
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+ 
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop();
+    for (const line of lines) {
+      if (line.trim()) onEvent(JSON.parse(line));
+    }
+  }
+}
+ 
