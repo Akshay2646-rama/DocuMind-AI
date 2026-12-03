@@ -4,12 +4,13 @@ import time
 import uuid
  
 import pymupdf
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
  
 from services.analytics import get_analytics
+from services.auth import authenticate_user, create_token, create_user, get_current_user
 from services.chunking import chunk_pages
 from services.database import init_db
 from services.embeddings import embed_texts
@@ -17,6 +18,7 @@ from services.llm import generate_answer, generate_answer_stream
 from services.quiz import create_quiz, grade_quiz
 from services.vector_store import (
     delete_document_from_db,
+    document_belongs_to_user,
     list_documents_from_db,
     save_document,
     search_chunks,
@@ -53,12 +55,16 @@ def extract_pages(pdf_bytes):
     return pages
  
  
-def get_document_path(document_id, extension):
-    """Check the ID is valid and the file exists, then return its path."""
+def get_document_path(document_id, extension, user):
+    """Check the ID is valid, the document belongs to this user, and the file exists."""
     try:
         uuid.UUID(document_id)
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid document ID")
+ 
+    # 404 (not 403) so other users can't even tell that this document exists
+    if not document_belongs_to_user(document_id, user["id"]):
+        raise HTTPException(status_code=404, detail="Document not found")
  
     path = os.path.join(UPLOAD_DIR, f"{document_id}.{extension}")
     if not os.path.exists(path):
@@ -75,7 +81,7 @@ def home():
  
  
 @app.post("/documents/upload")
-async def upload_document(file: UploadFile = File(...)):
+async def upload_document(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
     # 1. Validate the file
     if not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are allowed")
@@ -117,7 +123,7 @@ async def upload_document(file: UploadFile = File(...)):
     with open(os.path.join(UPLOAD_DIR, f"{document_id}.json"), "w", encoding="utf-8") as f:
         json.dump(document_data, f, ensure_ascii=False, indent=2)
  
-    save_document(document_id, file.filename, len(pages), chunks, embeddings)
+    save_document(document_id, user["id"], file.filename, len(pages), chunks, embeddings)
  
     # 5. Send back a short summary
     return {
@@ -134,21 +140,21 @@ async def upload_document(file: UploadFile = File(...)):
  
  
 @app.get("/documents")
-def list_documents():
-    documents = list_documents_from_db()
+def list_documents(user: dict = Depends(get_current_user)):
+    documents = list_documents_from_db(user["id"])
     return {"count": len(documents), "documents": documents}
  
  
 @app.get("/documents/{document_id}")
-def get_document(document_id: str):
-    path = get_document_path(document_id, "json")
+def get_document(document_id: str, user: dict = Depends(get_current_user)):
+    path = get_document_path(document_id, "json", user)
     with open(path, encoding="utf-8") as f:
         return json.load(f)
  
  
 @app.delete("/documents/{document_id}")
-def delete_document(document_id: str):
-    json_path = get_document_path(document_id, "json")
+def delete_document(document_id: str, user: dict = Depends(get_current_user)):
+    json_path = get_document_path(document_id, "json", user)
     os.remove(json_path)
  
     pdf_path = os.path.join(UPLOAD_DIR, f"{document_id}.pdf")
@@ -161,8 +167,8 @@ def delete_document(document_id: str):
  
  
 @app.post("/documents/{document_id}/search")
-def search_document(document_id: str, request: SearchRequest):
-    get_document_path(document_id, "json")  # checks the ID is valid and exists
+def search_document(document_id: str, request: SearchRequest, user: dict = Depends(get_current_user)):
+    get_document_path(document_id, "json", user)  # checks the ID is valid and exists
  
     query_embedding = embed_texts([request.question])[0]
     results = search_chunks(document_id, query_embedding, request.top_k)
@@ -188,8 +194,8 @@ class ChatRequest(BaseModel):
  
  
 @app.post("/chat/{document_id}")
-def chat_with_document(document_id: str, request: ChatRequest):
-    get_document_path(document_id, "json")  # checks the ID is valid and exists
+def chat_with_document(document_id: str, request: ChatRequest, user: dict = Depends(get_current_user)):
+    get_document_path(document_id, "json", user)  # checks the ID is valid and exists
  
     # 1. Retrieve: find the most relevant chunks
     query_embedding = embed_texts([request.question])[0]
@@ -216,8 +222,8 @@ def chat_with_document(document_id: str, request: ChatRequest):
  
  
 @app.post("/chat/{document_id}/stream")
-def chat_stream(document_id: str, request: ChatRequest):
-    get_document_path(document_id, "json")
+def chat_stream(document_id: str, request: ChatRequest, user: dict = Depends(get_current_user)):
+    get_document_path(document_id, "json", user)
     start = time.time()
  
     # 1. Retrieve the most relevant chunks (same as /chat)
@@ -257,8 +263,8 @@ class QuizRequest(BaseModel):
  
  
 @app.post("/quiz/generate")
-def generate_quiz(request: QuizRequest):
-    get_document_path(request.document_id, "json")  # checks the ID is valid and exists
+def generate_quiz(request: QuizRequest, user: dict = Depends(get_current_user)):
+    get_document_path(request.document_id, "json", user)  # checks the ID is valid and exists
  
     try:
         return create_quiz(request.document_id, request.num_questions)
@@ -275,14 +281,14 @@ class SubmitRequest(BaseModel):
  
  
 @app.post("/quiz/submit")
-def submit_quiz(request: SubmitRequest):
+def submit_quiz(request: SubmitRequest, user: dict = Depends(get_current_user)):
     try:
         uuid.UUID(request.quiz_id)  # reject anything that isn't a real UUID
     except ValueError:
         raise HTTPException(status_code=404, detail="Quiz not found")
  
     try:
-        return grade_quiz(request.quiz_id, request.answers)
+        return grade_quiz(request.quiz_id, request.answers, user["id"])
     except LookupError as error:
         raise HTTPException(status_code=404, detail=str(error))
     except ValueError as error:
@@ -290,6 +296,43 @@ def submit_quiz(request: SubmitRequest):
  
  
 @app.get("/analytics")
-def analytics():
-    return get_analytics()
+def analytics(user: dict = Depends(get_current_user)):
+    return get_analytics(user["id"])
+ 
+ 
+# ---------- Authentication ----------
+ 
+class AuthRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=8, max_length=64)
+ 
+ 
+def clean_email(email):
+    email = email.strip().lower()
+    if "@" not in email or "." not in email.split("@")[-1]:
+        raise HTTPException(status_code=400, detail="Please enter a valid email")
+    return email
+ 
+ 
+@app.post("/auth/register")
+def register(request: AuthRequest):
+    email = clean_email(request.email)
+    try:
+        user = create_user(email, request.password)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    return {"token": create_token(user["id"]), "user": user}
+ 
+ 
+@app.post("/auth/login")
+def login(request: AuthRequest):
+    user = authenticate_user(clean_email(request.email), request.password)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    return {"token": create_token(user["id"]), "user": user}
+ 
+ 
+@app.get("/auth/me")
+def me(user: dict = Depends(get_current_user)):
+    return user
  

@@ -1,11 +1,19 @@
 import { useEffect, useState } from "react";
-import { deleteDocument, getDocuments, uploadDocument } from "./services/api";
+import {
+  deleteDocument,
+  getDocuments,
+  getMe,
+  getToken,
+  logout,
+  uploadDocument,
+} from "./services/api";
 import ChatBox from "./components/ChatBox";
 import QuizBox from "./components/QuizBox";
 import Dashboard from "./components/Dashboard";
+import Login from "./components/Login";
 import "./App.css";
  
-function App() {
+function Home({ user, onLogout }) {
   const [file, setFile] = useState(null);
   const [documents, setDocuments] = useState([]);
   const [message, setMessage] = useState("");
@@ -29,8 +37,8 @@ function App() {
     try {
       const data = await getDocuments();
       setDocuments(data.documents);
-    } catch {
-      setError("Cannot reach the backend. Is uvicorn running?");
+    } catch (err) {
+      setError(err.message || "Cannot reach the backend. Is uvicorn running?");
     }
   }
  
@@ -73,6 +81,12 @@ function App() {
  
   return (
     <div className="app">
+      <div className="top-bar">
+        <span>👤 {user.email}</span>
+        <button className="secondary" onClick={onLogout}>
+          Log out
+        </button>
+      </div>
       <h1>📚 DocuMind AI</h1>
       <p className="tagline">Upload. Understand. Practice. Improve.</p>
       <button onClick={() => setShowDashboard(!showDashboard)}>
@@ -131,6 +145,39 @@ function App() {
       )}
     </div>
   );
+}
+ 
+function App() {
+  const [user, setUser] = useState(null);
+  const [checking, setChecking] = useState(true);
+ 
+  // On page load: if a token is saved, ask the backend who we are
+  useEffect(() => {
+    if (!getToken()) {
+      setChecking(false);
+      return;
+    }
+    getMe()
+      .then((me) => setUser(me))
+      .catch(() => logout())
+      .finally(() => setChecking(false));
+  }, []);
+ 
+  // If any request gets 401 (expired token), go back to the login screen
+  useEffect(() => {
+    const handleExpired = () => setUser(null);
+    window.addEventListener("auth-expired", handleExpired);
+    return () => window.removeEventListener("auth-expired", handleExpired);
+  }, []);
+ 
+  function handleLogout() {
+    logout();
+    setUser(null);
+  }
+ 
+  if (checking) return <p className="app">Loading...</p>;
+  if (!user) return <Login onLogin={setUser} />;
+  return <Home user={user} onLogout={handleLogout} />;
 }
  
 export default App;

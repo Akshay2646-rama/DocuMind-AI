@@ -3,20 +3,24 @@ from collections import defaultdict
 from services.database import get_connection
  
  
-def get_summary(conn):
-    """Overall numbers across all quiz attempts."""
+def get_summary(conn, user_id):
+    """Overall numbers across this user's quiz attempts."""
     row = conn.execute(
         """
         SELECT COUNT(*),
-               COALESCE(ROUND(AVG(score * 100.0 / total)), 0),
-               COALESCE(MAX(score * 100 / total), 0)
-        FROM quiz_attempts
-        """
+               COALESCE(ROUND(AVG(a.score * 100.0 / a.total)), 0),
+               COALESCE(MAX(a.score * 100 / a.total), 0)
+        FROM quiz_attempts a
+        JOIN quizzes q ON q.id = a.quiz_id
+        JOIN documents d ON d.id = q.document_id
+        WHERE d.user_id = %s
+        """,
+        (user_id,),
     ).fetchone()
     return {"quizzes_taken": row[0], "average_score": int(row[1]), "best_score": int(row[2])}
  
  
-def get_recent_attempts(conn, limit=10):
+def get_recent_attempts(conn, user_id, limit=10):
     """The latest attempts, oldest first, so a chart reads left to right."""
     rows = conn.execute(
         """
@@ -24,10 +28,11 @@ def get_recent_attempts(conn, limit=10):
         FROM quiz_attempts a
         JOIN quizzes q ON q.id = a.quiz_id
         JOIN documents d ON d.id = q.document_id
+        WHERE d.user_id = %s
         ORDER BY a.submitted_at DESC
         LIMIT %s
         """,
-        (limit,),
+        (user_id, limit),
     ).fetchall()
     attempts = [
         {
@@ -42,7 +47,7 @@ def get_recent_attempts(conn, limit=10):
     return list(reversed(attempts))
  
  
-def get_per_document(conn):
+def get_per_document(conn, user_id):
     """Average score for each document that has been quizzed."""
     rows = conn.execute(
         """
@@ -50,9 +55,11 @@ def get_per_document(conn):
         FROM quiz_attempts a
         JOIN quizzes q ON q.id = a.quiz_id
         JOIN documents d ON d.id = q.document_id
+        WHERE d.user_id = %s
         GROUP BY d.id, d.filename
         ORDER BY d.filename
-        """
+        """,
+        (user_id,),
     ).fetchall()
     return [
         {"filename": row[0], "quizzes_taken": row[1], "average_score": int(row[2])}
@@ -60,7 +67,7 @@ def get_per_document(conn):
     ]
  
  
-def get_weak_pages(conn, limit=5):
+def get_weak_pages(conn, user_id, limit=5):
     """Find the pages whose questions the user gets wrong most often."""
     rows = conn.execute(
         """
@@ -68,7 +75,9 @@ def get_weak_pages(conn, limit=5):
         FROM quiz_attempts a
         JOIN quizzes q ON q.id = a.quiz_id
         JOIN documents d ON d.id = q.document_id
-        """
+        WHERE d.user_id = %s
+        """,
+        (user_id,),
     ).fetchall()
  
     asked = defaultdict(int)   # (filename, page) -> times asked
@@ -109,15 +118,15 @@ def build_suggestions(weak_pages, summary):
     return suggestions
  
  
-def get_analytics():
-    """Everything the dashboard needs, in one response."""
+def get_analytics(user_id):
+    """Everything the dashboard needs for this user, in one response."""
     with get_connection() as conn:
-        summary = get_summary(conn)
-        weak_pages = get_weak_pages(conn)
+        summary = get_summary(conn, user_id)
+        weak_pages = get_weak_pages(conn, user_id)
         return {
             "summary": summary,
-            "recent_attempts": get_recent_attempts(conn),
-            "per_document": get_per_document(conn),
+            "recent_attempts": get_recent_attempts(conn, user_id),
+            "per_document": get_per_document(conn, user_id),
             "weak_pages": weak_pages,
             "suggestions": build_suggestions(weak_pages, summary),
         }

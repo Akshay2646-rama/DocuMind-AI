@@ -20,6 +20,16 @@ def init_db():
     with psycopg.connect(DATABASE_URL, autocommit=True) as conn:
         conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
  
+        # One row per registered user. We store a bcrypt HASH, never the real password.
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                id UUID PRIMARY KEY,
+                email TEXT UNIQUE NOT NULL,
+                password_hash TEXT NOT NULL,
+                created_at TIMESTAMPTZ DEFAULT NOW()
+            )
+        """)
+ 
         conn.execute("""
             CREATE TABLE IF NOT EXISTS documents (
                 id UUID PRIMARY KEY,
@@ -38,6 +48,12 @@ def init_db():
                 text TEXT NOT NULL,
                 embedding vector(384) NOT NULL
             )
+        """)
+ 
+        # Each document belongs to one user (added in Phase 7)
+        conn.execute("""
+            ALTER TABLE documents
+            ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users(id) ON DELETE CASCADE
         """)
  
         # One row per generated quiz. The questions (WITH answers) live only here.

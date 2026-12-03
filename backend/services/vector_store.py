@@ -5,7 +5,7 @@ import numpy as np
 from services.database import get_connection
  
  
-def save_document(document_id, filename, page_count, chunks, embeddings):
+def save_document(document_id, user_id, filename, page_count, chunks, embeddings):
     """Save one document and all its chunks + embeddings in one transaction."""
     doc_uuid = uuid.UUID(document_id)
     rows = [
@@ -16,8 +16,8 @@ def save_document(document_id, filename, page_count, chunks, embeddings):
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "INSERT INTO documents (id, filename, page_count) VALUES (%s, %s, %s)",
-                (doc_uuid, filename, page_count),
+                "INSERT INTO documents (id, user_id, filename, page_count) VALUES (%s, %s, %s, %s)",
+                (doc_uuid, user_id, filename, page_count),
             )
             cur.executemany(
                 """
@@ -28,17 +28,19 @@ def save_document(document_id, filename, page_count, chunks, embeddings):
             )
  
  
-def list_documents_from_db():
-    """Return all documents, newest first, with how many chunks each has."""
+def list_documents_from_db(user_id):
+    """Return this user's documents, newest first, with how many chunks each has."""
     with get_connection() as conn:
         rows = conn.execute(
             """
             SELECT d.id, d.filename, d.page_count, COUNT(c.id) AS chunk_count
             FROM documents d
             LEFT JOIN chunks c ON c.document_id = d.id
+            WHERE d.user_id = %s
             GROUP BY d.id
             ORDER BY d.created_at DESC
-            """
+            """,
+            (user_id,),
         ).fetchall()
  
     return [
@@ -50,6 +52,16 @@ def list_documents_from_db():
         }
         for row in rows
     ]
+ 
+ 
+def document_belongs_to_user(document_id, user_id):
+    """True only if this document exists AND belongs to this user."""
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM documents WHERE id = %s AND user_id = %s",
+            (uuid.UUID(document_id), user_id),
+        ).fetchone()
+    return row is not None
  
  
 def delete_document_from_db(document_id):

@@ -105,10 +105,17 @@ def create_quiz(document_id, num_questions):
     return {"quiz_id": quiz_id, "questions": public_questions}
  
  
-def get_quiz_questions(quiz_id):
-    """Load the full quiz (with answers) from the database, or None if not found."""
+def get_quiz_questions(quiz_id, user_id):
+    """Load the full quiz (with answers), only if it belongs to this user's document."""
     with get_connection() as conn:
-        row = conn.execute("SELECT questions FROM quizzes WHERE id = %s", (quiz_id,)).fetchone()
+        row = conn.execute(
+            """
+            SELECT q.questions FROM quizzes q
+            JOIN documents d ON d.id = q.document_id
+            WHERE q.id = %s AND d.user_id = %s
+            """,
+            (quiz_id, user_id),
+        ).fetchone()
     return row[0] if row else None
  
  
@@ -121,9 +128,9 @@ def save_attempt(quiz_id, answers, score, total):
         )
  
  
-def grade_quiz(quiz_id, answers):
+def grade_quiz(quiz_id, answers, user_id):
     """Compare the user's answers with the stored correct answers, on the server."""
-    questions = get_quiz_questions(quiz_id)
+    questions = get_quiz_questions(quiz_id, user_id)
     if questions is None:
         raise LookupError("Quiz not found")
     if len(answers) != len(questions):
