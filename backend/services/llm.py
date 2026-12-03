@@ -48,6 +48,11 @@ def generate_answer(question, chunks):
     return "".join(generate_answer_stream(question, chunks))
  
  
+def generate_text(prompt):
+    """Send any prompt (e.g. the quiz prompt) and return the full reply as one string."""
+    return "".join(stream_with_fallback(prompt))
+ 
+ 
 def groq_stream(prompt):
     """Ask Groq (backup provider) and yield the answer piece by piece."""
     options = {}
@@ -67,9 +72,14 @@ def groq_stream(prompt):
  
  
 def generate_answer_stream(question, chunks):
+    """Build the chat prompt and stream the answer."""
+    prompt = build_prompt(question, chunks)
+    yield from stream_with_fallback(prompt)
+ 
+ 
+def stream_with_fallback(prompt):
     """Try Gemini once; if it fails (or failed recently), use Groq right away."""
     global gemini_down_until
-    prompt = build_prompt(question, chunks)
  
     if time.time() >= gemini_down_until:
         started = False

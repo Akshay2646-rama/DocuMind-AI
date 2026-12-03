@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { deleteDocument, getDocuments, uploadDocument } from "./services/api";
 import ChatBox from "./components/ChatBox";
+import QuizBox from "./components/QuizBox";
 import "./App.css";
  
 function App() {
@@ -10,6 +11,17 @@ function App() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [chatDoc, setChatDoc] = useState(null);
+  const [quizDoc, setQuizDoc] = useState(null);
+ 
+  function openChat(doc) {
+    setQuizDoc(null);
+    setChatDoc(doc);
+  }
+ 
+  function openQuiz(doc) {
+    setChatDoc(null);
+    setQuizDoc(doc);
+  }
  
   async function loadDocuments() {
     try {
@@ -50,6 +62,7 @@ function App() {
     try {
       await deleteDocument(documentId);
       if (chatDoc && chatDoc.document_id === documentId) setChatDoc(null);
+      if (quizDoc && quizDoc.document_id === documentId) setQuizDoc(null);
       loadDocuments();
     } catch (err) {
       setError(err.message);
@@ -87,7 +100,8 @@ function App() {
                   📄 {doc.filename} · {doc.page_count} pages
                 </span>
                 <div className="actions">
-                  <button onClick={() => setChatDoc(doc)}>Chat</button>
+                  <button onClick={() => openChat(doc)}>Chat</button>
+                  <button onClick={() => openQuiz(doc)}>Quiz</button>
                   <button
                     className="delete"
                     onClick={() => handleDelete(doc.document_id)}
@@ -103,6 +117,10 @@ function App() {
  
       {chatDoc && (
         <ChatBox document={chatDoc} onClose={() => setChatDoc(null)} />
+      )}
+ 
+      {quizDoc && (
+        <QuizBox document={quizDoc} onClose={() => setQuizDoc(null)} />
       )}
     </div>
   );

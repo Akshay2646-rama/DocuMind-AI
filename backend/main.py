@@ -7,12 +7,13 @@ import pymupdf
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
  
 from services.chunking import chunk_pages
 from services.database import init_db
 from services.embeddings import embed_texts
 from services.llm import generate_answer, generate_answer_stream
+from services.quiz import create_quiz, grade_quiz
 from services.vector_store import (
     delete_document_from_db,
     list_documents_from_db,
@@ -247,4 +248,42 @@ def chat_stream(document_id: str, request: ChatRequest):
         print(f"Total time {time.time() - start:.2f}s")
  
     return StreamingResponse(event_stream(), media_type="application/x-ndjson")
+ 
+ 
+class QuizRequest(BaseModel):
+    document_id: str
+    num_questions: int = Field(default=5, ge=1, le=10)
+ 
+ 
+@app.post("/quiz/generate")
+def generate_quiz(request: QuizRequest):
+    get_document_path(request.document_id, "json")  # checks the ID is valid and exists
+ 
+    try:
+        return create_quiz(request.document_id, request.num_questions)
+    except LookupError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+    except Exception as error:
+        print("Quiz error:", error)
+        raise HTTPException(status_code=502, detail="Could not create the quiz. Please try again.")
+ 
+ 
+class SubmitRequest(BaseModel):
+    quiz_id: str
+    answers: list[int | None]  # one per question: 0-3, or null if skipped
+ 
+ 
+@app.post("/quiz/submit")
+def submit_quiz(request: SubmitRequest):
+    try:
+        uuid.UUID(request.quiz_id)  # reject anything that isn't a real UUID
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Quiz not found")
+ 
+    try:
+        return grade_quiz(request.quiz_id, request.answers)
+    except LookupError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
  
