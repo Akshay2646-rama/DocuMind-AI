@@ -87,3 +87,9 @@ export async function submitQuiz(quizId, answers) {
   return data;
 }
  
+export async function getAnalytics() {
+  const response = await fetch(`${API_URL}/analytics`);
+  if (!response.ok) throw new Error("Could not load analytics");
+  return response.json();
+}
+ 

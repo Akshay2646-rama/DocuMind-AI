@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { deleteDocument, getDocuments, uploadDocument } from "./services/api";
 import ChatBox from "./components/ChatBox";
 import QuizBox from "./components/QuizBox";
+import Dashboard from "./components/Dashboard";
 import "./App.css";
  
 function App() {
@@ -12,6 +13,7 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [chatDoc, setChatDoc] = useState(null);
   const [quizDoc, setQuizDoc] = useState(null);
+  const [showDashboard, setShowDashboard] = useState(false);
  
   function openChat(doc) {
     setQuizDoc(null);
@@ -73,6 +75,11 @@ function App() {
     <div className="app">
       <h1>📚 DocuMind AI</h1>
       <p className="tagline">Upload. Understand. Practice. Improve.</p>
+      <button onClick={() => setShowDashboard(!showDashboard)}>
+        {showDashboard ? "Hide Progress" : "📊 My Progress"}
+      </button>
+ 
+      {showDashboard && <Dashboard onClose={() => setShowDashboard(false)} />}
  
       <form className="card" onSubmit={handleUpload}>
         <h2>Upload a PDF</h2>

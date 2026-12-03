@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
  
+from services.analytics import get_analytics
 from services.chunking import chunk_pages
 from services.database import init_db
 from services.embeddings import embed_texts
@@ -286,4 +287,9 @@ def submit_quiz(request: SubmitRequest):
         raise HTTPException(status_code=404, detail=str(error))
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
+ 
+ 
+@app.get("/analytics")
+def analytics():
+    return get_analytics()
  
