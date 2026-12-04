@@ -1,6 +1,5 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
-import { BarChart3, BookOpenCheck } from "lucide-react";
 import { ProtectedRoute, PublicOnlyRoute } from "@/components/auth/ProtectedRoute";
 import { AppShell } from "@/components/layout/AppShell";
 import Landing from "@/pages/Landing";
@@ -9,12 +8,14 @@ import Register from "@/pages/Register";
 import Overview from "@/pages/Overview";
 import Documents from "@/pages/Documents";
 import Settings from "@/pages/Settings";
-import ComingSoon from "@/pages/ComingSoon";
+import QuizCenter from "@/pages/QuizCenter";
 import NotFound from "@/pages/NotFound";
 import { FullPageSpinner } from "@/components/layout/FullPageSpinner";
 
 // The workspace includes PDF.js (large), so it is downloaded only when first opened.
 const Workspace = lazy(() => import("@/pages/Workspace"));
+// The charts library (Recharts) is also big, so Analytics loads on demand too.
+const Analytics = lazy(() => import("@/pages/Analytics"));
 
 export default function App() {
   return (
@@ -41,8 +42,15 @@ export default function App() {
                 </Suspense>
               }
             />
-            <Route path="quiz" element={<ComingSoon title="Quiz Center" phase="Phase F4" icon={BookOpenCheck} />} />
-            <Route path="analytics" element={<ComingSoon title="Analytics" phase="Phase F5" icon={BarChart3} />} />
+            <Route path="quiz" element={<QuizCenter />} />
+            <Route
+              path="analytics"
+              element={
+                <Suspense fallback={<FullPageSpinner label="Loading analytics" />}>
+                  <Analytics />
+                </Suspense>
+              }
+            />
             <Route path="settings" element={<Settings />} />
             <Route path="*" element={<NotFound />} />
           </Route>

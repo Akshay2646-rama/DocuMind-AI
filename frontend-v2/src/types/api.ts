@@ -117,3 +117,36 @@ export type StreamEvent =
   | { type: "sources"; sources: Source[] }
   | { type: "token"; text: string }
   | { type: "error"; message: string };
+
+// ---------- Quiz ----------
+
+/** A question as the server sends it before grading: no correct answer included. */
+export interface QuizQuestion {
+  number: number;
+  question: string;
+  options: string[];
+}
+
+export interface QuizGenerateResponse {
+  quiz_id: string;
+  questions: QuizQuestion[];
+}
+
+export interface QuizResult {
+  number: number;
+  question: string;
+  options: string[];
+  your_answer: number | null;
+  correct_answer: number;
+  is_correct: boolean;
+  explanation: string;
+  page: number | null;
+}
+
+export interface QuizSubmitResponse {
+  quiz_id: string;
+  score: number;
+  total: number;
+  percentage: number;
+  results: QuizResult[];
+}

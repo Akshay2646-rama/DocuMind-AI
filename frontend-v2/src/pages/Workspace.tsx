@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { ChevronLeft, FileText, Loader2, MessageSquareText, Upload } from "lucide-react";
 import { PdfViewer } from "@/components/workspace/PdfViewer";
@@ -88,6 +88,17 @@ function DocumentWorkspace({ documentId }: { documentId: string }) {
   const target = useWorkspaceStore((s) => s.target);
 
   useEffect(() => reset, [reset]); // forget page/highlight when leaving
+
+  // ?page=12 in the URL (from "Review page 12" in quiz results): jump there once the PDF is ready.
+  const [params] = useSearchParams();
+  const jumpTo = useWorkspaceStore((s) => s.jumpTo);
+  const startPage = Number(params.get("page"));
+  useEffect(() => {
+    if (pdf.data && startPage >= 1 && startPage <= pdf.data.numPages) {
+      const timer = setTimeout(() => jumpTo(startPage), 300); // let the viewer measure itself first
+      return () => clearTimeout(timer);
+    }
+  }, [pdf.data, startPage, jumpTo]);
   // On phones, clicking a citation in the chat switches to the PDF tab.
   useEffect(() => {
     if (target) setMobileTab("pdf");

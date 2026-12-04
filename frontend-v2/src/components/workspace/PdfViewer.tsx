@@ -10,18 +10,18 @@ import { makeTextRenderer } from "./highlight";
 import { cn } from "@/lib/utils";
 import type { PDFDocumentProxy } from "@/lib/pdf";
 import type { PageText } from "@/types/api";
- 
+
 const GAP = 16; // space between pages (px)
 const PADDING = 16; // space above the first page
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const OVERSCAN = 2; // pages rendered above/below the visible ones
- 
+
 interface Props {
   pdf: PDFDocumentProxy;
   /** page texts from GET /documents/{id}, used for search */
   pageTexts?: PageText[];
 }
- 
+
 /**
  * Continuous-scroll PDF viewer.
  * A 256-page book would be far too slow to draw all at once, so every page gets an
@@ -38,7 +38,7 @@ function pageIndexAt(offsets: number[], y: number): number {
   }
   return lo;
 }
- 
+
 export function PdfViewer({ pdf, pageTexts }: Props) {
   const numPages = pdf.numPages;
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -51,11 +51,11 @@ export function PdfViewer({ pdf, pageTexts }: Props) {
   const [matchIndex, setMatchIndex] = useState(0);
   const [cite, setCite] = useState<{ page: number; text?: string } | null>(null);
   const [ringPage, setRingPage] = useState<number | null>(null);
- 
+
   const currentPage = useWorkspaceStore((s) => s.currentPage);
   const setCurrentPage = useWorkspaceStore((s) => s.setCurrentPage);
   const target = useWorkspaceStore((s) => s.target);
- 
+
   // Read every page's size once (only the page dictionary, nothing is drawn, so it is quick).
   useEffect(() => {
     let cancelled = false;
@@ -75,7 +75,7 @@ export function PdfViewer({ pdf, pageTexts }: Props) {
       cancelled = true;
     };
   }, [pdf, numPages]);
- 
+
   // Re-measure when the panel is resized.
   useEffect(() => {
     const el = scrollRef.current;
@@ -84,7 +84,7 @@ export function PdfViewer({ pdf, pageTexts }: Props) {
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
- 
+
   const zoom = ZOOMS[zoomIndex];
   const fitWidth = Math.min(Math.max(containerWidth - 48, 240), 900);
   const pageWidth = Math.round(fitWidth * zoom);
@@ -99,7 +99,7 @@ export function PdfViewer({ pdf, pageTexts }: Props) {
     }
     return { heights, offsets, totalHeight: y };
   }, [aspects, pageWidth]);
- 
+
   const scrollToPage = useCallback(
     (page: number, behavior: ScrollBehavior = "smooth") => {
       const el = scrollRef.current;
@@ -111,7 +111,7 @@ export function PdfViewer({ pdf, pageTexts }: Props) {
     },
     [offsets],
   );
- 
+
   // Which page is on screen? The one at about a third of the way down the viewer.
   const handleScroll = () => {
     const el = scrollRef.current;
@@ -120,12 +120,12 @@ export function PdfViewer({ pdf, pageTexts }: Props) {
     const page = pageIndexAt(offsets, el.scrollTop + el.clientHeight * 0.35) + 1;
     if (page !== useWorkspaceStore.getState().currentPage) setCurrentPage(page);
   };
- 
+
   // After zooming (or when page sizes finish loading), stay on the same page.
   useLayoutEffect(() => {
     scrollToPage(useWorkspaceStore.getState().currentPage, "auto");
   }, [scrollToPage]);
- 
+
   // A citation or thumbnail was clicked: scroll there, ring the page, highlight the passage.
   useEffect(() => {
     if (!target) return;
@@ -135,25 +135,25 @@ export function PdfViewer({ pdf, pageTexts }: Props) {
     const timer = setTimeout(() => setRingPage(null), 2200);
     return () => clearTimeout(timer);
   }, [target, scrollToPage]);
- 
+
   // Search: which pages contain the query (from the extracted text the backend stored).
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (q.length < 2 || !pageTexts) return [];
     return pageTexts.filter((p) => p.text.toLowerCase().includes(q)).map((p) => p.page);
   }, [query, pageTexts]);
- 
+
   const goToMatch = (index: number) => {
     if (matches.length === 0) return;
     const i = (index + matches.length) % matches.length;
     setMatchIndex(i);
     scrollToPage(matches[i]);
   };
- 
+
   // Only these pages are rendered.
   const first = Math.max(1, pageIndexAt(offsets, viewport.top) + 1 - OVERSCAN);
   const last = Math.min(numPages, pageIndexAt(offsets, viewport.top + viewport.height) + 1 + OVERSCAN);
- 
+
   return (
     <div className="flex h-full flex-col bg-background">
       {/* Toolbar */}
@@ -175,7 +175,7 @@ export function PdfViewer({ pdf, pageTexts }: Props) {
           />
           <span className="tabular-nums">/ {numPages}</span>
         </form>
- 
+
         <div className="mx-1 h-5 w-px bg-border" />
         <Button variant="ghost" size="icon" className="size-7" onClick={() => setZoomIndex((z) => Math.max(0, z - 1))} disabled={zoomIndex === 0} aria-label="Zoom out">
           <Minus />
@@ -190,7 +190,7 @@ export function PdfViewer({ pdf, pageTexts }: Props) {
         <Button variant="ghost" size="icon" className="size-7" onClick={() => setZoomIndex((z) => Math.min(ZOOMS.length - 1, z + 1))} disabled={zoomIndex === ZOOMS.length - 1} aria-label="Zoom in">
           <Plus />
         </Button>
- 
+
         <div className="relative ml-auto flex items-center">
           <Search className="pointer-events-none absolute left-2 size-3.5 text-muted" />
           <Input
@@ -224,7 +224,7 @@ export function PdfViewer({ pdf, pageTexts }: Props) {
           </div>
         )}
       </div>
- 
+
       {/* Pages */}
       <div ref={scrollRef} onScroll={handleScroll} className="relative flex-1 overflow-auto bg-surface-2/40" data-testid="pdf-scroll">
         <div style={{ height: totalHeight }} className="relative">
@@ -246,7 +246,7 @@ export function PdfViewer({ pdf, pageTexts }: Props) {
     </div>
   );
 }
- 
+
 interface PageBoxProps {
   pdf: PDFDocumentProxy;
   pageNumber: number;
@@ -257,11 +257,11 @@ interface PageBoxProps {
   citeText?: string;
   query: string;
 }
- 
+
 function PageBox({ pdf, pageNumber, width, height, top, ring, citeText, query }: PageBoxProps) {
   // New function only when the highlight changes, so the text layer isn't rebuilt on every scroll.
   const textRenderer = useMemo(() => makeTextRenderer(citeText, query), [citeText, query]);
- 
+
   return (
     <div
       data-page={pageNumber}
@@ -286,4 +286,3 @@ function PageBox({ pdf, pageNumber, width, height, top, ring, citeText, query }:
     </div>
   );
 }
- 
