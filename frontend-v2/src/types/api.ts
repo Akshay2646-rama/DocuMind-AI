@@ -102,3 +102,18 @@ export interface AnalyticsResponse {
   weak_pages: WeakPage[];
   suggestions: string[];
 }
+
+// ---------- Chat ----------
+
+export interface Source {
+  page: number;
+  similarity: number;
+  /** first 150 characters of the matching chunk */
+  preview: string;
+}
+
+/** One line of the NDJSON stream from POST /chat/{id}/stream */
+export type StreamEvent =
+  | { type: "sources"; sources: Source[] }
+  | { type: "token"; text: string }
+  | { type: "error"; message: string };

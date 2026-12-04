@@ -9,4 +9,6 @@ export default defineConfig({
     alias: { "@": path.resolve(__dirname, "./src") },
   },
   server: { port: 5173 },
+  // PDF.js is large but loads only on the workspace page
+  build: { chunkSizeWarningLimit: 1600 },
 });

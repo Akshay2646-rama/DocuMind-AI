@@ -15,6 +15,8 @@ export function AppShell() {
   const { sidebarCollapsed, toggleSidebar } = useUiStore();
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
+  // The AI Workspace uses the whole screen width, with no page padding.
+  const fullBleed = /^\/app\/workspace\/[^/]+/.test(location.pathname);
 
   return (
     <div className="min-h-screen">
@@ -49,7 +51,7 @@ export function AppShell() {
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.15, ease: "easeOut" }}
-          className="mx-auto w-full max-w-6xl px-4 py-6 md:px-6 md:py-8"
+          className={fullBleed ? "w-full" : "mx-auto w-full max-w-6xl px-4 py-6 md:px-6 md:py-8"}
         >
           <Outlet />
         </motion.main>

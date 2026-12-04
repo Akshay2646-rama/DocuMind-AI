@@ -77,3 +77,51 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------- Chat answer formatting (markdown from the AI) ---------- */
+@layer components {
+  .prose-chat > * + * {
+    @apply mt-3;
+  }
+  .prose-chat ul {
+    @apply list-disc space-y-1 pl-5;
+  }
+  .prose-chat ol {
+    @apply list-decimal space-y-1 pl-5;
+  }
+  .prose-chat strong {
+    @apply font-semibold text-foreground;
+  }
+  .prose-chat h1,
+  .prose-chat h2,
+  .prose-chat h3 {
+    @apply text-sm font-semibold;
+  }
+  .prose-chat code {
+    @apply rounded bg-surface-2 px-1 py-0.5 text-[12px];
+  }
+  .prose-chat blockquote {
+    @apply border-l-2 border-accent/50 pl-3 text-muted;
+  }
+
+  /* Blinking block after the last word while the answer streams in */
+  .streaming-cursor > :last-child::after {
+    content: "";
+    @apply ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-pulse rounded-sm bg-accent;
+  }
+}
+
+/* ---------- PDF text layer highlights ---------- */
+/* The text layer is invisible text on top of the page image, so marks only add a coloured box. */
+.textLayer mark {
+  color: transparent;
+  border-radius: 2px;
+  padding: 0;
+}
+.textLayer mark.cite-mark {
+  background: rgb(124 92 255 / 0.35);
+  box-shadow: 0 0 0 1px rgb(124 92 255 / 0.5);
+}
+.textLayer mark.search-mark {
+  background: rgb(250 204 21 / 0.5);
+}
