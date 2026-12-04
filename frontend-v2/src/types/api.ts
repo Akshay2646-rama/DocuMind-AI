@@ -20,3 +20,85 @@ export interface Credentials {
 export interface ApiErrorBody {
   detail?: string | { loc: (string | number)[]; msg: string; type: string }[];
 }
+
+// ---------- Documents ----------
+
+export interface DocumentSummary {
+  document_id: string;
+  filename: string;
+  page_count: number;
+  chunk_count: number;
+  /** ISO date string, e.g. "2026-12-04T15:10:00+05:30" */
+  created_at: string | null;
+}
+
+export interface DocumentsResponse {
+  count: number;
+  documents: DocumentSummary[];
+}
+
+export interface PageText {
+  page: number;
+  text: string;
+}
+
+export interface DocumentDetail {
+  document_id: string;
+  filename: string;
+  page_count: number;
+  pages: PageText[];
+}
+
+export interface UploadResponse {
+  document_id: string;
+  filename: string;
+  page_count: number;
+  chunk_count: number;
+  total_characters: number;
+  preview: PageText[];
+  message: string;
+}
+
+export interface DeleteResponse {
+  message: string;
+  document_id: string;
+}
+
+// ---------- Analytics ----------
+
+export interface AnalyticsSummary {
+  quizzes_taken: number;
+  average_score: number;
+  best_score: number;
+}
+
+export interface RecentAttempt {
+  date: string;
+  score: number;
+  total: number;
+  percentage: number;
+  filename: string;
+}
+
+export interface DocumentPerformance {
+  document_id: string;
+  filename: string;
+  quizzes_taken: number;
+  average_score: number;
+}
+
+export interface WeakPage {
+  document_id: string;
+  filename: string;
+  page: number | null;
+  wrong: number;
+  asked: number;
+}
+
+export interface AnalyticsResponse {
+  summary: AnalyticsSummary;
+  recent_attempts: RecentAttempt[];
+  per_document: DocumentPerformance[];
+  weak_pages: WeakPage[];
+  suggestions: string[];
+}
